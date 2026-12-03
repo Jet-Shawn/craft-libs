@@ -144,3 +144,37 @@ fn the_app_sets_enabled_and_checked_each_frame() {
     assert!(asked.contains(&"file.new".to_string()));
     assert!(!asked.iter().any(|k| k == Builtin::Hide.id() || k == "doc.0"), "built-ins and documents are left alone: {asked:?}");
 }
+
+/// An app whose keys go to a web view puts AppKit's edit items in its Edit menu itself: the Mac
+/// layout keeps them where the app put them, the other layouts drop them.
+#[test]
+fn appkit_edit_items_stay_on_the_mac_only() {
+    let edit: Vec<Node> = Standard::EDIT.iter().map(|kind| Node::Standard { kind: *kind, label: format!("«{}»", kind.english()) }).collect();
+    let mut bar = sample(false, true);
+    let at = bar.menus.iter().position(|m| m.role == MenuRole::Edit).unwrap();
+    bar.menus[at].children.splice(0..0, edit.into_iter().chain([Node::Separator]));
+
+    let mac = mac_layout(&bar, &LayoutOptions::new("Sample")).bar;
+    let children = &menu(&mac, MenuRole::Edit).children;
+    assert_eq!(ids(&children[..6]), ["<Undo>", "<Redo>", "<Cut>", "<Copy>", "<Paste>", "<SelectAll>"]);
+    assert_eq!(children[3], Node::Standard { kind: Standard::Copy, label: "«Copy»".into() }, "the app's label stays");
+    assert_ne!(structure_key(&mac), structure_key(&mac_layout(&sample(false, true), &LayoutOptions::new("Sample")).bar));
+
+    for target in [Target::Windows, Target::Linux, Target::Web] {
+        let l = layout(&bar, target, &LayoutOptions::new("Sample"));
+        let edit = &menu(&l.bar, MenuRole::Edit).children;
+        assert!(!edit.iter().any(|n| matches!(n, Node::Standard { .. })), "{target:?}: {:?}", ids(edit));
+        assert_eq!(ids(edit).first().map(String::as_str), Some("edit.undo"), "{target:?}: no leading separator");
+    }
+}
+
+#[test]
+fn appkit_edit_items_have_the_mac_key_equivalents() {
+    let shortcuts: Vec<Option<Chord>> = Standard::EDIT.iter().map(|kind| kind.shortcut()).collect();
+    let expected = ["Cmd+Z", "Cmd+Shift+Z", "Cmd+X", "Cmd+C", "Cmd+V", "Cmd+A"].map(|s| Some(chord(s)));
+    assert_eq!(shortcuts, expected);
+    assert_eq!(Standard::EDIT.map(Standard::english), ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All"]);
+    for kind in [Standard::Services, Standard::ShowAll, Standard::Minimize, Standard::Zoom, Standard::BringAllToFront, Standard::CloseWindow] {
+        assert_eq!(kind.shortcut(), None, "{kind:?}");
+    }
+}

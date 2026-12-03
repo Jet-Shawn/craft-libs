@@ -193,6 +193,16 @@ window and lists them in the Window menu itself (`MenuBar::documents`) would see
 installs with
 `mac::install_with(ctx, &bar, MacOptions::default().window_list(false))`.
 
+An app whose keys go to a view that isn't egui's (a web view filling the window, a native text
+field) puts AppKit's edit items in its Edit menu instead of its own Undo, Redo, Cut, Copy, Paste
+and Select All: `Node::Standard { kind, label }` with `Standard::EDIT` (`Undo`, `Redo`, `Cut`,
+`Copy`, `Paste`, `SelectAll`). The layouts never add them. On macOS they are muda's predefined
+items: AppKit sends `undo:`, `redo:`, `cut:`, `copy:`, `paste:` and `selectAll:` down the
+responder chain, with the key equivalents in `Standard::shortcut` (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A), and
+neither the app nor egui sees the choice. muda turns AppKit's automatic enabling off, so these
+items always look enabled; the view that gets the action decides whether it does anything. The
+Windows, Linux and web layouts drop every `Standard` item, so there the app keeps its own.
+
 Only shortcuts with ⌘ or ⌃ become key equivalents. The others (`B`, `⇧B`, `⌥B`, a bare `F5`) are
 tool keys the app handles itself; as key equivalents AppKit would take them from text fields.
 The native menu does not show them: muda 0.21 gives no access to the `NSMenuItem`, and its

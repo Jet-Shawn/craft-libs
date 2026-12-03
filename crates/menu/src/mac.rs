@@ -459,6 +459,12 @@ fn append(entries: &mut Entries, sub: &Submenu, nodes: &[Node]) -> muda::Result<
                     Standard::Zoom => PredefinedMenuItem::maximize(text),
                     Standard::BringAllToFront => PredefinedMenuItem::bring_all_to_front(text),
                     Standard::CloseWindow => PredefinedMenuItem::close_window(text),
+                    Standard::Undo => PredefinedMenuItem::undo(text),
+                    Standard::Redo => PredefinedMenuItem::redo(text),
+                    Standard::Cut => PredefinedMenuItem::cut(text),
+                    Standard::Copy => PredefinedMenuItem::copy(text),
+                    Standard::Paste => PredefinedMenuItem::paste(text),
+                    Standard::SelectAll => PredefinedMenuItem::select_all(text),
                 };
                 sub.append(&p)?;
             }

@@ -4,7 +4,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::BitOr;
 
-use craft_keymap::{Chord, CommandRef};
+use craft_keymap::{Chord, CommandRef, Key, Mods};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MenuBar {
@@ -177,6 +177,15 @@ pub enum ItemRole {
 }
 
 /// The items AppKit provides.
+///
+/// The layouts add the window and app items themselves (Services, Show All, Minimize, Zoom, Bring
+/// All to Front, Close Window). The edit items (Undo, Redo, Cut, Copy, Paste, Select All) are
+/// never added by a layout: an app puts them in its Edit menu itself, as
+/// `Node::Standard { kind: Standard::Copy, label }`, when the view that has the keys is not egui's
+/// (a web view, a native text field). AppKit sends their actions (`undo:`, `copy:`, …) down the
+/// responder chain to that view and gives them their usual key equivalents (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V,
+/// ⌘A); egui never sees them. Off macOS the layouts drop every `Standard` item, so such an app
+/// keeps its own edit items there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Standard {
     Services,
@@ -185,6 +194,18 @@ pub enum Standard {
     Zoom,
     BringAllToFront,
     CloseWindow,
+    /// `undo:`, ⌘Z.
+    Undo,
+    /// `redo:`, ⇧⌘Z.
+    Redo,
+    /// `cut:`, ⌘X.
+    Cut,
+    /// `copy:`, ⌘C.
+    Copy,
+    /// `paste:`, ⌘V.
+    Paste,
+    /// `selectAll:`, ⌘A.
+    SelectAll,
 }
 
 impl Standard {
@@ -197,7 +218,32 @@ impl Standard {
             Standard::Zoom => "Zoom",
             Standard::BringAllToFront => "Bring All to Front",
             Standard::CloseWindow => "Close Window",
+            Standard::Undo => "Undo",
+            Standard::Redo => "Redo",
+            Standard::Cut => "Cut",
+            Standard::Copy => "Copy",
+            Standard::Paste => "Paste",
+            Standard::SelectAll => "Select All",
         }
+    }
+
+    /// The edit items, in the order of a Mac Edit menu: Undo, Redo, Cut, Copy, Paste, Select All.
+    pub const EDIT: [Standard; 6] = [Standard::Undo, Standard::Redo, Standard::Cut, Standard::Copy, Standard::Paste, Standard::SelectAll];
+
+    /// The key equivalent AppKit gives the item, for the edit items; `None` for the others, which
+    /// the layouts place and whose shortcuts they handle themselves.
+    pub fn shortcut(self) -> Option<Chord> {
+        let shift_cmd = Mods { shift: true, ..Mods::CMD };
+        let (mods, key) = match self {
+            Standard::Undo => (Mods::CMD, Key::Z),
+            Standard::Redo => (shift_cmd, Key::Z),
+            Standard::Cut => (Mods::CMD, Key::X),
+            Standard::Copy => (Mods::CMD, Key::C),
+            Standard::Paste => (Mods::CMD, Key::V),
+            Standard::SelectAll => (Mods::CMD, Key::A),
+            _ => return None,
+        };
+        Some(Chord::new(mods, key))
     }
 }
 
